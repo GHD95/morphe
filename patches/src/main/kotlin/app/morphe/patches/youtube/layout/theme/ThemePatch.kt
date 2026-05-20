@@ -12,6 +12,7 @@ import app.morphe.patches.shared.layout.theme.baseThemePatch
 import app.morphe.patches.shared.layout.theme.baseThemeResourcePatch
 import app.morphe.patches.shared.layout.theme.darkThemeBackgroundColorOption
 import app.morphe.patches.all.misc.resources.resourceMappingPatch
+import app.morphe.patches.shared.layout.theme.patchDotColor
 import app.morphe.patches.shared.misc.settings.overrideThemeColors
 import app.morphe.patches.shared.misc.settings.preference.InputType
 import app.morphe.patches.shared.misc.settings.preference.ListPreference
@@ -150,6 +151,73 @@ val themePatch = baseThemePatch(
                     val resourcesNode =
                         document.getElementsByTagName("resources").item(0) as Element
                     resourcesNode.appendChild(style)
+                }
+
+                arrayOf(
+                    "res/values/styles.xml",
+                    "res/values-v27/styles.xml",
+                    "res/values-v31/styles.xml"
+                ).forEach { stylesPath ->
+                    try {
+                        document(stylesPath).use { document ->
+                            val resourcesNode = document.getElementsByTagName("resources").item(0) as? Element ?: return@use
+                            var themeNode: Element? = null
+
+                            resourcesNode.forEachChildElement { node ->
+                                if (node.nodeName == "style" && node.getAttribute("name") == "Theme.YouTube.Home") {
+                                    themeNode = node
+                                }
+                            }
+
+                            if (themeNode == null) {
+                                themeNode = document.createElement("style").apply {
+                                    setAttribute("name", "Theme.YouTube.Home")
+                                    setAttribute("parent", "@style/Base.V27.Theme.YouTube.Home")
+                                    resourcesNode.appendChild(this)
+                                }
+                            }
+
+                            var hasLightStatusBar = false
+                            themeNode!!.forEachChildElement { node ->
+                                if (node.nodeName == "item" && node.getAttribute("name") == "android:windowLightStatusBar") {
+                                    node.textContent = "true"
+                                    hasLightStatusBar = true
+                                }
+                            }
+
+                            if (!hasLightStatusBar) {
+                                val styleItem = document.createElement("item")
+                                styleItem.setAttribute("name", "android:windowLightStatusBar")
+                                styleItem.textContent = "true"
+                                themeNode.appendChild(styleItem)
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
+
+                val isMaterialYouLight = lightThemeBackgroundColor!!.startsWith("@android:color/system_")
+
+                arrayOf(
+                    "new_content_dot_background.xml",
+                    "new_content_dot_background_cairo.xml"
+                ).forEach { fileName ->
+                    patchDotColor(
+                        "drawable-anydpi-v31",
+                        fileName,
+                        if (isMaterialYouLight) "@android:color/system_accent1_200" else null
+                    )
+                }
+
+                arrayOf(
+                    "new_content_count_background.xml",
+                    "new_content_count_background_cairo.xml"
+                ).forEach { fileName ->
+                    patchDotColor(
+                        "drawable-anydpi-v31",
+                        fileName,
+                        if (isMaterialYouLight) "@android:color/system_accent1_100" else null
+                    )
                 }
             }
         }
